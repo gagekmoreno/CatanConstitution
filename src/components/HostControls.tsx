@@ -12,7 +12,7 @@ export default function HostControls() {
 
   const playerCount = players.length;
   const submittedCount = players.filter((p) => p.submission_count > 0).length;
-  const votedCount = players.filter((p) => p.vote_count >= 1 + p.bonus_votes).length;
+  const votedCount = players.filter((p) => p.vote_count >= 1).length;
 
   let buttonText = '';
   let disabled = false;
@@ -34,6 +34,7 @@ export default function HostControls() {
       disabled = votedCount < playerCount;
       hint = `${votedCount}/${playerCount} voted`;
       break;
+    case 'veto':
     default:
       return null;
   }

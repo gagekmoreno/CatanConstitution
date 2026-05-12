@@ -25,6 +25,20 @@ export default function ResultsView() {
           {game.num_winners === 1 ? 'winner' : 'winners'}
         </p>
 
+        {game.vetoed_rule_id && (() => {
+          const vetoedRule = ruleMap.get(game.vetoed_rule_id);
+          return (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
+              <p className="text-red-700 text-sm font-medium">
+                Vetoed: {vetoedRule?.title ?? 'Unknown rule'}
+              </p>
+              <p className="text-red-500 text-xs">
+                This rule was vetoed by the previous winner.
+              </p>
+            </div>
+          );
+        })()}
+
         {results.winners.length > 0 && (
           <div className="space-y-3 mb-4">
             <h3 className="text-sm font-medium text-green-700 uppercase tracking-wide">Winners</h3>
@@ -85,19 +99,22 @@ export default function ResultsView() {
           {rules.map((rule) => {
             const isWinner = results.winners.includes(rule.id);
             const isTied = results.tied.includes(rule.id);
+            const isVetoed = game.vetoed_rule_id === rule.id;
             return (
               <div
                 key={rule.id}
                 className={`p-3 rounded-lg border ${
-                  isWinner
-                    ? 'bg-[#f0e4c4] border-[#c9a020]'
-                    : isTied
-                      ? 'bg-yellow-50 border-yellow-300'
-                      : 'bg-stone-50 border-stone-200'
+                  isVetoed
+                    ? 'bg-red-50 border-red-200'
+                    : isWinner
+                      ? 'bg-[#f0e4c4] border-[#c9a020]'
+                      : isTied
+                        ? 'bg-yellow-50 border-yellow-300'
+                        : 'bg-stone-50 border-stone-200'
                 }`}
               >
-                <p className="font-medium text-stone-700">{rule.title}</p>
-                <p className="text-xs text-stone-400">{rule.description}</p>
+                <p className={`font-medium ${isVetoed ? 'text-red-400 line-through' : 'text-stone-700'}`}>{rule.title}</p>
+                <p className={`text-xs ${isVetoed ? 'text-red-300' : 'text-stone-400'}`}>{rule.description}</p>
               </div>
             );
           })}

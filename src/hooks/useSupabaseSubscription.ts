@@ -62,7 +62,7 @@ export function useSupabaseSubscription() {
   useEffect(() => {
     if (!gameId || !game) return;
 
-    if (game.phase === 'vote' || game.phase === 'results') {
+    if (game.phase === 'vote' || game.phase === 'veto' || game.phase === 'results') {
       supabase
         .from('rules')
         .select('*')
@@ -89,7 +89,10 @@ export function useSupabaseSubscription() {
               .then(({ data: rulesData }) => {
                 if (rulesData) {
                   const rules = rulesData as Rule[];
-                  const ruleIds = rules.map((r) => r.id);
+                  let ruleIds = rules.map((r) => r.id);
+                  if (game.vetoed_rule_id) {
+                    ruleIds = ruleIds.filter((id) => id !== game.vetoed_rule_id);
+                  }
                   dispatch({ type: 'SET_RULES', rules });
                   const results = tally(votes, ruleIds, game.voting_method, game.num_winners);
                   dispatch({ type: 'SET_RESULTS', results });
@@ -98,5 +101,5 @@ export function useSupabaseSubscription() {
           }
         });
     }
-  }, [gameId, game?.phase, game?.voting_method, game?.num_winners, dispatch]);
+  }, [gameId, game?.phase, game?.voting_method, game?.num_winners, game?.vetoed_rule_id, dispatch]);
 }

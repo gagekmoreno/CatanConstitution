@@ -27,7 +27,7 @@ export default function PlayerList({ players, currentPlayerId, phase, isHost, on
             )}
             {player.bonus_votes > 0 && (
               <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full">
-                +{player.bonus_votes} vote
+                Veto power
               </span>
             )}
             {player.id === currentPlayerId && (
@@ -43,9 +43,9 @@ export default function PlayerList({ players, currentPlayerId, phase, isHost, on
                     ? 'bg-yellow-100 border-yellow-300 text-yellow-800 hover:bg-yellow-200'
                     : 'bg-stone-50 border-stone-200 text-stone-400 hover:bg-stone-100'
                 }`}
-                title={player.bonus_votes > 0 ? 'Remove bonus vote' : 'Give bonus vote (previous winner)'}
+                title={player.bonus_votes > 0 ? 'Remove veto power' : 'Grant veto power (previous winner)'}
               >
-                {player.bonus_votes > 0 ? 'Remove bonus' : 'Prev. winner'}
+                {player.bonus_votes > 0 ? 'Remove veto' : 'Prev. winner'}
               </button>
             )}
             {phase === 'submit' && (
@@ -57,11 +57,9 @@ export default function PlayerList({ players, currentPlayerId, phase, isHost, on
             )}
             {phase === 'vote' && (
               <span className={`text-xs px-2 py-1 rounded-full ${
-                player.vote_count >= 1 + player.bonus_votes ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-400'
+                player.vote_count >= 1 ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-400'
               }`}>
-                {player.vote_count >= 1 + player.bonus_votes
-                  ? 'Voted'
-                  : `${player.vote_count}/${1 + player.bonus_votes}`}
+                {player.vote_count >= 1 ? 'Voted' : 'Pending'}
               </span>
             )}
           </div>

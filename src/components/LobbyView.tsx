@@ -59,7 +59,7 @@ export default function LobbyView() {
         </h2>
         {isHost && (
           <p className="text-xs text-stone-400 mb-3">
-            Tap "Prev. winner" to give a player a bonus vote
+            Tap "Prev. winner" to grant veto power
           </p>
         )}
         <PlayerList

@@ -12,10 +12,11 @@ CREATE TABLE games (
   id TEXT PRIMARY KEY,
   passphrase_hash TEXT NOT NULL,
   host_name TEXT NOT NULL,
-  phase TEXT NOT NULL DEFAULT 'lobby' CHECK (phase IN ('lobby', 'submit', 'vote', 'results')),
+  phase TEXT NOT NULL DEFAULT 'lobby' CHECK (phase IN ('lobby', 'submit', 'vote', 'veto', 'results')),
   num_winners INTEGER NOT NULL DEFAULT 1 CHECK (num_winners >= 1),
   voting_method TEXT NOT NULL DEFAULT 'ranked' CHECK (voting_method IN ('ranked', 'fptp', 'approval', 'score')),
   max_submissions INTEGER NOT NULL DEFAULT 1 CHECK (max_submissions >= 0),
+  vetoed_rule_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -74,7 +75,7 @@ CREATE POLICY "rules_select" ON rules FOR SELECT TO anon
     EXISTS (
       SELECT 1 FROM games
       WHERE games.id = rules.game_id
-      AND games.phase IN ('vote', 'results')
+      AND games.phase IN ('vote', 'veto', 'results')
     )
   );
 
@@ -84,7 +85,7 @@ CREATE POLICY "votes_select" ON votes FOR SELECT TO anon
     EXISTS (
       SELECT 1 FROM games
       WHERE games.id = votes.game_id
-      AND games.phase = 'results'
+      AND games.phase IN ('veto', 'results')
     )
   );
 
@@ -215,9 +216,8 @@ DECLARE
   v_game games%ROWTYPE;
   v_player players%ROWTYPE;
   v_player_count INTEGER;
-  v_submitted_count INTEGER;
-  v_voted_count INTEGER;
   v_new_phase TEXT;
+  v_has_vetoer BOOLEAN;
 BEGIN
   SELECT * INTO v_game FROM games WHERE id = p_game_id;
   IF NOT FOUND THEN
@@ -242,19 +242,20 @@ BEGIN
     v_new_phase := 'submit';
 
   ELSIF v_game.phase = 'submit' THEN
-    SELECT COUNT(*) INTO v_submitted_count
-    FROM players WHERE game_id = p_game_id AND submission_count > 0;
-    IF v_submitted_count < v_player_count THEN
+    IF EXISTS(SELECT 1 FROM players WHERE game_id = p_game_id AND submission_count = 0) THEN
       RAISE EXCEPTION 'Not all players have submitted their rules';
     END IF;
     v_new_phase := 'vote';
 
   ELSIF v_game.phase = 'vote' THEN
-    SELECT COUNT(*) INTO v_voted_count
-    FROM players WHERE game_id = p_game_id AND vote_count >= (1 + bonus_votes);
-    IF v_voted_count < v_player_count THEN
+    IF EXISTS(SELECT 1 FROM players WHERE game_id = p_game_id AND vote_count < 1) THEN
       RAISE EXCEPTION 'Not all players have voted';
     END IF;
+    SELECT EXISTS(SELECT 1 FROM players WHERE game_id = p_game_id AND bonus_votes > 0)
+      INTO v_has_vetoer;
+    v_new_phase := CASE WHEN v_has_vetoer THEN 'veto' ELSE 'results' END;
+
+  ELSIF v_game.phase = 'veto' THEN
     v_new_phase := 'results';
 
   ELSE
@@ -350,8 +351,8 @@ BEGIN
     RAISE EXCEPTION 'Player not found';
   END IF;
 
-  IF v_player.vote_count >= (1 + v_player.bonus_votes) THEN
-    RAISE EXCEPTION 'You have used all your votes';
+  IF v_player.vote_count >= 1 THEN
+    RAISE EXCEPTION 'You have already voted';
   END IF;
 
   INSERT INTO votes (game_id, method, data)
@@ -361,6 +362,43 @@ BEGIN
   UPDATE players SET vote_count = vote_count + 1 WHERE id = p_player_id;
 
   RETURN json_build_object('vote_id', v_vote_id);
+END;
+$$;
+
+-- Veto a rule (previous winner only, veto phase — auto-advances to results)
+CREATE OR REPLACE FUNCTION veto_rule(
+  p_game_id TEXT,
+  p_passphrase TEXT,
+  p_player_id UUID,
+  p_rule_id TEXT
+)
+RETURNS JSON
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_game games%ROWTYPE;
+  v_player players%ROWTYPE;
+BEGIN
+  SELECT * INTO v_game FROM games WHERE id = p_game_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Game not found'; END IF;
+
+  IF v_game.passphrase_hash != crypt(p_passphrase, v_game.passphrase_hash) THEN
+    RAISE EXCEPTION 'Invalid passphrase';
+  END IF;
+
+  IF v_game.phase != 'veto' THEN RAISE EXCEPTION 'Game is not in veto phase'; END IF;
+
+  SELECT * INTO v_player FROM players WHERE id = p_player_id AND game_id = p_game_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Player not found'; END IF;
+  IF v_player.bonus_votes < 1 THEN RAISE EXCEPTION 'You do not have veto power'; END IF;
+
+  IF NOT EXISTS(SELECT 1 FROM rules WHERE id = p_rule_id::uuid AND game_id = p_game_id) THEN
+    RAISE EXCEPTION 'Rule not found';
+  END IF;
+
+  UPDATE games SET vetoed_rule_id = p_rule_id, phase = 'results' WHERE id = p_game_id;
+  RETURN json_build_object('ok', true);
 END;
 $$;
 

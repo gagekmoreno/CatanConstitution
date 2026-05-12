@@ -4,6 +4,7 @@ const PHASES: { key: Phase; label: string }[] = [
   { key: 'lobby', label: 'Lobby' },
   { key: 'submit', label: 'Submit' },
   { key: 'vote', label: 'Vote' },
+  { key: 'veto', label: 'Veto' },
   { key: 'results', label: 'Results' },
 ];
 

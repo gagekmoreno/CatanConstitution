@@ -11,17 +11,16 @@ import PlayerList from './PlayerList';
 import HostControls from './HostControls';
 
 export default function VoteView() {
-  const { game, players, playerId, gameId } = useGameState();
+  const { game, players, playerId, gameId, myRuleIds } = useGameState();
   const { castVote } = useGameActions();
   const [rules, setRules] = useState<Rule[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [loadingRules, setLoadingRules] = useState(true);
 
   const currentPlayer = players.find((p) => p.id === playerId);
-  const votesAllowed = 1 + (currentPlayer?.bonus_votes ?? 0);
   const votesCast = currentPlayer?.vote_count ?? 0;
-  const canVote = votesCast < votesAllowed;
-  const doneCount = players.filter((p) => p.vote_count >= 1 + p.bonus_votes).length;
+  const canVote = votesCast < 1;
+  const doneCount = players.filter((p) => p.vote_count >= 1).length;
 
   useEffect(() => {
     if (!gameId) return;
@@ -36,13 +35,16 @@ export default function VoteView() {
   }, [gameId]);
 
   const shuffledRules = useMemo(() => {
-    const copy = [...rules];
+    const pool = game?.voting_method === 'ranked'
+      ? rules.filter((r) => !myRuleIds.includes(r.id))
+      : rules;
+    const copy = [...pool];
     for (let i = copy.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [copy[i], copy[j]] = [copy[j], copy[i]];
     }
     return copy;
-  }, [rules]);
+  }, [rules, myRuleIds, game?.voting_method]);
 
   if (!game) return null;
 
@@ -77,21 +79,13 @@ export default function VoteView() {
     <div>
       {canVote ? (
         <div className="bg-white rounded-lg shadow-md p-6 mb-4">
-          <h2 className="text-lg font-bold text-stone-700 mb-1">
-            {votesCast > 0 ? `Cast Bonus Vote (${votesCast + 1}/${votesAllowed})` : 'Cast Your Vote'}
-          </h2>
-          <p className="text-sm text-stone-400 mb-4">
-            {votesAllowed > 1
-              ? `You have ${votesAllowed} votes (previous winner bonus). Vote ${votesCast + 1} of ${votesAllowed}.`
-              : 'Your vote is anonymous.'}
-          </p>
+          <h2 className="text-lg font-bold text-stone-700 mb-1">Cast Your Vote</h2>
+          <p className="text-sm text-stone-400 mb-4">Your vote is anonymous.</p>
           {renderVotingUI()}
         </div>
       ) : (
         <div className="bg-green-50 border border-green-200 rounded-lg p-6 text-center mb-4">
-          <p className="text-green-700 font-medium">
-            {votesAllowed > 1 ? `All ${votesAllowed} votes cast!` : 'Your vote has been cast!'}
-          </p>
+          <p className="text-green-700 font-medium">Your vote has been cast!</p>
           <p className="text-sm text-green-600 mt-1">Waiting for other players...</p>
         </div>
       )}

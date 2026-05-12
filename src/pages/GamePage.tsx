@@ -5,6 +5,7 @@ import { useSupabaseSubscription } from '../hooks/useSupabaseSubscription';
 import LobbyView from '../components/LobbyView';
 import SubmitView from '../components/SubmitView';
 import VoteView from '../components/VoteView';
+import VetoView from '../components/VetoView';
 import ResultsView from '../components/ResultsView';
 import PhaseIndicator from '../components/PhaseIndicator';
 import RejoinForm from '../components/RejoinForm';
@@ -16,6 +17,7 @@ export default function GamePage() {
   const navigate = useNavigate();
 
   const goHome = () => {
+    if (gameId) sessionStorage.removeItem(`myRuleIds:${gameId}`);
     dispatch({ type: 'RESET' });
     sessionStorage.removeItem('playerId');
     sessionStorage.removeItem('passphrase');
@@ -36,6 +38,12 @@ export default function GamePage() {
       }
     } else if (gameId && !passphrase) {
       dispatch({ type: 'SET_SESSION', gameId, playerId: playerId!, passphrase: '' });
+    }
+    if (gameId) {
+      const stored = sessionStorage.getItem(`myRuleIds:${gameId}`);
+      if (stored) {
+        dispatch({ type: 'SET_MY_RULES', ruleIds: JSON.parse(stored) });
+      }
     }
   }, [gameId, playerId, passphrase, dispatch]);
 
@@ -97,6 +105,7 @@ export default function GamePage() {
         {game.phase === 'lobby' && <LobbyView />}
         {game.phase === 'submit' && <SubmitView />}
         {game.phase === 'vote' && <VoteView />}
+        {game.phase === 'veto' && <VetoView />}
         {game.phase === 'results' && <ResultsView />}
       </div>
     </div>

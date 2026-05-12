@@ -1,4 +1,4 @@
-export type Phase = 'lobby' | 'submit' | 'vote' | 'results';
+export type Phase = 'lobby' | 'submit' | 'vote' | 'veto' | 'results';
 export type VotingMethod = 'ranked' | 'fptp' | 'approval' | 'score';
 
 export interface Game {
@@ -9,6 +9,7 @@ export interface Game {
   num_winners: number;
   voting_method: VotingMethod;
   max_submissions: number;
+  vetoed_rule_id: string | null;
   created_at: string;
 }
 
@@ -65,6 +66,7 @@ export interface GameState {
   rules: Rule[];
   votes: Vote[];
   results: TallyResult | null;
+  myRuleIds: string[];
   loading: boolean;
   error: string | null;
 }

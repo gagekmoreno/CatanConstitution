@@ -10,6 +10,7 @@ const initialState: GameState = {
   rules: [],
   votes: [],
   results: null,
+  myRuleIds: [],
   loading: false,
   error: null,
 };
@@ -23,6 +24,8 @@ type Action =
   | { type: 'SET_RULES'; rules: Rule[] }
   | { type: 'SET_VOTES'; votes: Vote[] }
   | { type: 'SET_RESULTS'; results: TallyResult }
+  | { type: 'ADD_MY_RULE'; ruleId: string }
+  | { type: 'SET_MY_RULES'; ruleIds: string[] }
   | { type: 'SET_LOADING'; loading: boolean }
   | { type: 'SET_ERROR'; error: string | null }
   | { type: 'RESET' };
@@ -51,6 +54,11 @@ function reducer(state: GameState, action: Action): GameState {
       return { ...state, votes: action.votes };
     case 'SET_RESULTS':
       return { ...state, results: action.results };
+    case 'ADD_MY_RULE':
+      if (state.myRuleIds.includes(action.ruleId)) return state;
+      return { ...state, myRuleIds: [...state.myRuleIds, action.ruleId] };
+    case 'SET_MY_RULES':
+      return { ...state, myRuleIds: action.ruleIds };
     case 'SET_LOADING':
       return { ...state, loading: action.loading };
     case 'SET_ERROR':

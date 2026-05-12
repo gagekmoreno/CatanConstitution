@@ -130,11 +130,11 @@ export function useGameActions() {
   }, [state.gameId, state.playerId, state.passphrase, dispatch]);
 
   const submitRule = useCallback(
-    async (title: string, description: string) => {
+    async (title: string, description: string): Promise<string | false> => {
       if (!state.gameId || !state.playerId || !state.passphrase) return false;
       dispatch({ type: 'SET_ERROR', error: null });
 
-      const { error } = await supabase.rpc('submit_rule', {
+      const { data, error } = await supabase.rpc('submit_rule', {
         p_game_id: state.gameId,
         p_passphrase: state.passphrase,
         p_player_id: state.playerId,
@@ -146,7 +146,17 @@ export function useGameActions() {
         dispatch({ type: 'SET_ERROR', error: error.message });
         return false;
       }
-      return true;
+
+      const result = data as { rule_id: string };
+      const ruleId = result.rule_id;
+      dispatch({ type: 'ADD_MY_RULE', ruleId });
+      const key = `myRuleIds:${state.gameId}`;
+      const existing = JSON.parse(sessionStorage.getItem(key) || '[]') as string[];
+      if (!existing.includes(ruleId)) {
+        existing.push(ruleId);
+        sessionStorage.setItem(key, JSON.stringify(existing));
+      }
+      return ruleId;
     },
     [state.gameId, state.playerId, state.passphrase, dispatch]
   );
@@ -194,5 +204,26 @@ export function useGameActions() {
     [state.gameId, state.playerId, state.passphrase, dispatch]
   );
 
-  return { createGame, joinGame, rejoinGame, advancePhase, submitRule, castVote, setBonusVotes };
+  const vetoRule = useCallback(
+    async (ruleId: string) => {
+      if (!state.gameId || !state.playerId || !state.passphrase) return false;
+      dispatch({ type: 'SET_ERROR', error: null });
+
+      const { error } = await supabase.rpc('veto_rule', {
+        p_game_id: state.gameId,
+        p_passphrase: state.passphrase,
+        p_player_id: state.playerId,
+        p_rule_id: ruleId,
+      });
+
+      if (error) {
+        dispatch({ type: 'SET_ERROR', error: error.message });
+        return false;
+      }
+      return true;
+    },
+    [state.gameId, state.playerId, state.passphrase, dispatch]
+  );
+
+  return { createGame, joinGame, rejoinGame, advancePhase, submitRule, castVote, setBonusVotes, vetoRule };
 }
