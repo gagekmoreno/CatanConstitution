@@ -37,8 +37,8 @@ export default function RankedVote({ rules, onSubmit, submitting }: Props) {
           >
             <span className="text-lg font-bold text-red-700 w-8 text-center">{i + 1}</span>
             <div className="flex-1 min-w-0">
-              <p className="font-medium text-stone-700 truncate">{rule.title}</p>
-              <p className="text-xs text-stone-400 truncate">{rule.description}</p>
+              <p className="font-medium text-stone-700">{rule.title}</p>
+              <p className="text-xs text-stone-400">{rule.description}</p>
             </div>
             <div className="flex flex-col gap-1">
               <button
